@@ -51,7 +51,7 @@ protected:
 
 	/** Called when changed Character's name to update the widget. */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "[Bomber]", meta = (BlueprintProtected))
-	void OnPlayerNameChanged(FName NewNickname);
+	void OnPlayerNameChanged(const FString& NewNickname);
 
 	/** Called when changed Character's PlayerId to update the widget. */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "[Bomber]", meta = (BlueprintProtected))

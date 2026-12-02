@@ -43,7 +43,7 @@ protected:
 
 	/** Called when changed Character's name. */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "[Bomber]", meta = (BlueprintProtected))
-	void OnNicknameChanged(FName NewNickname);
+	void OnNicknameChanged(const FString& NewNickname);
 
 	/*********************************************************************************************
 	 * Is Character Dead
