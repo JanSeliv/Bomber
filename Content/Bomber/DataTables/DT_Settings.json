@@ -448,7 +448,7 @@
 		"Name": "Settings.UserInput.PlayerName",
 		"SettingsPicker":
 		{
-			"SettingsType": "UserInput",
+			"SettingsType": "CustomWidget",
 			"PrimaryData":
 			{
 				"Tag":
@@ -462,13 +462,13 @@
 				},
 				"Setter":
 				{
-					"FunctionClass": "/Script/CoreUObject.Class'/Script/Bomber.BmrPlayerState'",
-					"FunctionName": "SetPendingPlayerName"
+					"FunctionClass": "None",
+					"FunctionName": "None"
 				},
 				"Getter":
 				{
-					"FunctionClass": "/Script/CoreUObject.Class'/Script/Bomber.BmrPlayerState'",
-					"FunctionName": "GetPendingPlayerName"
+					"FunctionClass": "None",
+					"FunctionName": "None"
 				},
 				"Caption": "NSLOCTEXT(\"[D03A71E379151177E678C838AEE98599]\", \"0A4D44494F98A414FFD6F399B8C3DAFE\", \"Player Name\")",
 				"Tooltip": "NSLOCTEXT(\"[D03A71E379151177E678C838AEE98599]\", \"91BCE84A4CF9B58F61A9C8BB16663DB5\", \"Enter your nickname\")",
@@ -529,7 +529,7 @@
 			},
 			"CustomWidget":
 			{
-				"CustomWidgetClass": "None"
+				"CustomWidgetClass": "/Script/CoreUObject.Class'/Script/Bomber.BmrPlayerNameSetting'"
 			}
 		}
 	},

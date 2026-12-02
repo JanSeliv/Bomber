@@ -141,12 +141,12 @@ void UBmrPlayerNameWidgetComponent::OnWidgetsInitialized_Implementation()
 }
 
 // Called when changed Character's name to update the widget
-void UBmrPlayerNameWidgetComponent::OnPlayerNameChanged_Implementation(FName NewNickname)
+void UBmrPlayerNameWidgetComponent::OnPlayerNameChanged_Implementation(const FString& NewNickname)
 {
 	UBmrPlayerNameWidget* InWidget = Cast<UBmrPlayerNameWidget>(GetWidget());
 	if (ensureMsgf(InWidget, TEXT("ASSERT: [%i] %hs:\n'Widget' is not valid!"), __LINE__, __FUNCTION__))
 	{
-		InWidget->SetPlayerName(FText::FromName(NewNickname));
+		InWidget->SetPlayerName(FText::FromString(NewNickname));
 	}
 }
 

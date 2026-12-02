@@ -282,23 +282,31 @@ void ABmrPlayerState::ApplyEndGameState()
  * Nickname
  ********************************************************************************************* */
 
-// Called on server when settings are saved to apply new player name
-void ABmrPlayerState::ServerSetPlayerName_Implementation(FName NewName)
+namespace
 {
-	SetPlayerName(NewName.ToString());
+	bool IsUnsetNickname(const FString& Nickname)
+	{
+		// Existing settings use the serialized NAME_None value for an unset nickname.
+		return Nickname.IsEmpty() || Nickname.Equals(TEXT("None"), ESearchCase::IgnoreCase);
+	}
 }
 
-// Is created on expose code-only GetOldPlayerName() base method to blueprints to get locally the player name on each nickname change
-FName ABmrPlayerState::GetPendingPlayerName() const
+// Called on server when settings are saved to apply new player name
+void ABmrPlayerState::ServerSetPlayerName_Implementation(const FString& NewName)
 {
-	const FName OldPlayerName = *GetOldPlayerName();
-	return !OldPlayerName.IsNone() ? OldPlayerName : SavedPlayerName;
+	SetPlayerName(NewName);
+}
+
+FString ABmrPlayerState::GetPendingPlayerName() const
+{
+	return PendingPlayerName.IsSet() ? PendingPlayerName.GetValue() : GetPlayerName();
 }
 
 // Sets saved human name to config property
-void ABmrPlayerState::SetSavedPlayerName(FName NewName)
+void ABmrPlayerState::SetSavedPlayerName(const FString& NewName)
 {
-	if (SavedPlayerName == NewName
+	if (IsUnsetNickname(NewName)
+	    || SavedPlayerName.Equals(NewName, ESearchCase::CaseSensitive)
 	    || !IsPlayerStateLocallyControlled())
 	{
 		return;
@@ -306,7 +314,7 @@ void ABmrPlayerState::SetSavedPlayerName(FName NewName)
 
 	SavedPlayerName = NewName;
 
-	SetPlayerName(SavedPlayerName.ToString());
+	SetPlayerName(SavedPlayerName);
 }
 
 // Attempts to assign default nickname
@@ -360,7 +368,7 @@ void ABmrPlayerState::SetDefaultPlayerName()
 	// New default name is set, so save it to config (if local)
 	if (IsPlayerStateLocallyControlled())
 	{
-		SetSavedPlayerName(*NewName);
+		SetSavedPlayerName(NewName);
 	}
 	else
 	{
@@ -372,7 +380,7 @@ void ABmrPlayerState::SetDefaultPlayerName()
 // Overrides base method to additionally set player name on server and broadcast it
 void ABmrPlayerState::SetPlayerName(const FString& NewPlayerName)
 {
-	if (NewPlayerName == GetPlayerName()
+	if (NewPlayerName.Equals(GetPlayerName(), ESearchCase::CaseSensitive)
 	    || NewPlayerName.IsEmpty())
 	{
 		return;
@@ -386,19 +394,33 @@ void ABmrPlayerState::SetPlayerName(const FString& NewPlayerName)
 	    && IsPlayerStateLocallyControlled())
 	{
 		// Let server know about new nickname, so it replicates to all clients
-		ServerSetPlayerName(*NewPlayerName);
+		ServerSetPlayerName(NewPlayerName);
 	}
 }
 
-// Applies and broadcasts player nam
+// Applies and broadcasts the player name
 void ABmrPlayerState::ApplyPlayerName()
 {
-	const FName PlayerNameCustom = *GetPlayerName();
-
 	if (OnPlayerNameChanged.IsBound())
 	{
-		OnPlayerNameChanged.Broadcast(PlayerNameCustom);
+		OnPlayerNameChanged.Broadcast(GetPlayerName());
 	}
+}
+
+void ABmrPlayerState::SetPlayerNameInternal(const FString& NewPlayerName)
+{
+	Super::SetPlayerNameInternal(NewPlayerName);
+	if (HasAuthority())
+	{
+		ReplicatedPlayerName = FText::AsCultureInvariant(NewPlayerName);
+		MARK_PROPERTY_DIRTY_FROM_NAME(ThisClass, ReplicatedPlayerName, this);
+	}
+}
+
+void ABmrPlayerState::OnRep_ReplicatedPlayerName()
+{
+	Super::SetPlayerNameInternal(ReplicatedPlayerName.ToString());
+	OnRep_PlayerName();
 }
 
 // Called on client when custom player name is changed
@@ -659,12 +681,15 @@ void ABmrPlayerState::OnPlayerStateInit_Implementation()
 		UBmrGameUserSettings::Get().OnSaveSettings.AddUniqueDynamic(this, &ThisClass::OnSaveSettings);
 
 		// Apply custom player name from config
-		SetPlayerName(SavedPlayerName.ToString());
-		if (SavedPlayerName.IsNone())
+		if (IsUnsetNickname(SavedPlayerName))
 		{
 			// Game is firstly launched, update config with default name
 			SetDefaultPlayerName();
 			SaveConfig();
+		}
+		else
+		{
+			SetPlayerName(SavedPlayerName);
 		}
 	}
 }
@@ -693,8 +718,11 @@ void ABmrPlayerState::OnGameStateChanged_Implementation(const FGameplayEventData
 // Listens game settings to apply them once saved
 void ABmrPlayerState::OnSaveSettings_Implementation()
 {
-	const FName PendingPlayerName = GetPendingPlayerName();
-	SetSavedPlayerName(PendingPlayerName);
+	if (PendingPlayerName.IsSet())
+	{
+		SetSavedPlayerName(PendingPlayerName.GetValue());
+		PendingPlayerName.Reset();
+	}
 }
 
 /*********************************************************************************************
@@ -712,6 +740,8 @@ void ABmrPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, AbilitySystemComponent, Params);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, ChosenMeshData, Params);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, EndGameState, Params);
+	DISABLE_REPLICATED_PRIVATE_PROPERTY(Super, PlayerNamePrivate);
+	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, ReplicatedPlayerName, Params);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, bIsPlayerDead, Params);
 	DOREPLIFETIME_WITH_PARAMS_FAST(ThisClass, OpponentsKilledNum, Params);
 
