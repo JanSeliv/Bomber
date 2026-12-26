@@ -234,6 +234,10 @@ void UBmrMapComponent::OnRegister()
 	if (!MeshComponent)
 	{
 		MeshComponent = NewObject<UStaticMeshComponent>(Owner);
+
+		// Level actors collide by cells with own collision
+		MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 		MeshComponent->AttachToComponent(Owner->GetRootComponent(), FAttachmentTransformRules::KeepRelativeTransform);
 		MeshComponent->RegisterComponent();
 	}
