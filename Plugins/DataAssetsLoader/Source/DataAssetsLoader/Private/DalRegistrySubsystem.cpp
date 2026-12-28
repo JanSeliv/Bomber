@@ -234,6 +234,17 @@ void UDalRegistrySubsystem::NotifyPendingRowListeners(const UScriptStruct* InStr
 	}
 }
 
+// Tells one waiting caller that Data Registries are initialized, so it resumes once
+void UDalRegistrySubsystem::NotifyRegistriesReady(FDelegateHandle DeferredHandle, const TFunction<void()>& Continuation)
+{
+	if (UDataRegistrySubsystem* DRSubsystem = UDataRegistrySubsystem::Get())
+	{
+		DRSubsystem->OnSubsystemInitialized().Remove(DeferredHandle);
+	}
+
+	Continuation();
+}
+
 // Fires and removes the identified listener if its row is now resolvable, silently prunes entries whose owner has died
 void UDalRegistrySubsystem::TryFireAndRemoveListener(const FDalRegistryRowListenerKey& Key, const UScriptStruct* InStruct)
 {
@@ -401,18 +412,11 @@ bool UDalRegistrySubsystem::WaitForRegistries(const UObject* Owner, TFunction<vo
 	}
 
 	TSharedRef<FDelegateHandle> DeferredHandle = MakeShared<FDelegateHandle>();
-	*DeferredHandle = DRSubsystem->OnSubsystemInitialized().Add(FDataRegistrySubsystemInitializedCallback::FDelegate::CreateLambda([DeferredHandle, WeakOwner = TWeakObjectPtr(Owner), Continuation = MoveTemp(Continuation)]()
+	*DeferredHandle = DRSubsystem->OnSubsystemInitialized().AddWeakLambda(Owner, [DeferredHandle, Continuation = MoveTemp(Continuation)]() mutable
 	{
-		if (UDataRegistrySubsystem* DRSubsystemResolved = UDataRegistrySubsystem::Get())
-		{
-			DRSubsystemResolved->OnSubsystemInitialized().Remove(*DeferredHandle);
-		}
-
-		if (WeakOwner.IsValid())
-		{
-			Continuation();
-		}
-	}));
+		const TFunction<void()> LocalContinuation = MoveTemp(Continuation);
+		NotifyRegistriesReady(*DeferredHandle, LocalContinuation);
+	});
 	return false;
 }
 

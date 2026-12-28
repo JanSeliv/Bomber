@@ -115,6 +115,9 @@ protected:
 	/** Notifies all pending row listeners for InStruct, fires and removes those whose rows have become resolvable. */
 	void NotifyPendingRowListeners(const UScriptStruct* InStruct);
 
+	/** Tells one waiting caller that Data Registries are initialized, so it resumes once. */
+	static void NotifyRegistriesReady(FDelegateHandle DeferredHandle, const TFunction<void()>& Continuation);
+
 	/*********************************************************************************************
 	 * Overrides
 	 ********************************************************************************************* */
