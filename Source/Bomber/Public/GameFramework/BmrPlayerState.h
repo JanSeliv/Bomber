@@ -151,41 +151,32 @@ protected:
 	UFUNCTION(BlueprintCallable, Category = "[Bomber]", meta = (BlueprintProtected))
 	void ApplyEndGameState();
 
-	/***************************************************************************************************************************************
+	/*********************************************************************************************
 	 * Nickname
-	 * - Base::SetPlayerName(Name) for any (Human/AI)
-	 * - This::SetDefaultAIName() for AI
-	 * - This::SetSavedPlayerName(Name) for human
-	 * _____________________________________________________________________________________________________________________________________
-	 * | Variable                | Getter Function       | Class | Applies | Cfg | Rep | Description                                       |
-	 * |-------------------------|-----------------------|-------|---------|-----|-----|---------------------------------------------------|
-	 * | PlayerNamePrivate       | GetPlayerName()       | Base  | Human/AI| -   | +   | Best method to obtain current nickname            |
-	 * | OldNamePrivate          | GetPendingPlayerName()| This  | Human   | -   | -   | Pending changed nickname in settings char by char |
-	 * | SavedPlayerName		 | GetSavedPlayerName()  | This  | Human   | +   | +   | Saved nickname in game settings                   |
-	 **************************************************************************************************************************************/
+	 ********************************************************************************************* */
 public:
-	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerNameChanged, FName, NewName);
+	DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerNameChanged, const FString&, NewName);
 
 	/** Called when player name is changed. */
 	UPROPERTY(BlueprintCallable, BlueprintAssignable, Transient, Category = "[Bomber]")
 	FOnPlayerNameChanged OnPlayerNameChanged;
 
-	/** Exposes Base::SetOldPlayerName() to blueprints to set locally the player name on each nickname change.*/
+	/** Stages the text entered in settings until the user saves it. */
 	UFUNCTION(BlueprintCallable, Category = "[Bomber]")
-	void SetPendingPlayerName(FName NewName) { SetOldPlayerName(NewName.ToString()); }
+	void SetPendingPlayerName(const FString& NewName) { PendingPlayerName = NewName; }
 
-	/** Is created on expose code-only GetOldPlayerName() base method to blueprints to get locally the player name on each nickname change. */
+	/** Returns the staged nickname, or the current player name when there is no pending edit. */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "[Bomber]")
-	FName GetPendingPlayerName() const;
+	FString GetPendingPlayerName() const;
 
 	/** Sets saved human name to config property.
 	 * SaveConfig() needs to be called separately to save it to the file. */
 	UFUNCTION(BlueprintCallable, Category = "[Bomber]")
-	void SetSavedPlayerName(FName NewName);
+	void SetSavedPlayerName(const FString& NewName);
 
 	/** Returns saved human name from config file. */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "[Bomber]")
-	FORCEINLINE FName GetSavedPlayerName() const { return SavedPlayerName; }
+	FORCEINLINE const FString& GetSavedPlayerName() const { return SavedPlayerName; }
 
 	/** Attempts to assign default nickname.
 	 * - Bots names rely on current character ID like "AI 0", "AI 1" etc.
@@ -196,19 +187,32 @@ public:
 	/** Is overridden to additionally set player name on server and broadcast it. */
 	virtual void SetPlayerName(const FString& NewPlayerName) override;
 
+	/** Keeps the replicated nickname in sync when the engine sets or copies a player name. */
+	virtual void SetPlayerNameInternal(const FString& NewPlayerName) override;
+
 	/** Applies and broadcasts player name. */
 	UFUNCTION(BlueprintCallable, Category = "[Bomber]")
 	void ApplyPlayerName();
 
 protected:
+	/** Replicate culture-invariant text so case-only nickname changes are detected. */
+	UPROPERTY(Transient, ReplicatedUsing = "OnRep_ReplicatedPlayerName")
+	FText ReplicatedPlayerName;
+
+	UFUNCTION()
+	void OnRep_ReplicatedPlayerName();
+
 	/** Is created for saving purposes since base APlayerState::PlayerNamePrivate property is not 'Config'.
 	 * Can contain different languages, uppercase, lowercase etc, is config property. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Config, AdvancedDisplay, Category = "[Bomber]", meta = (BlueprintProtected))
-	FName SavedPlayerName;
+	FString SavedPlayerName;
+
+	/** Local edit, cleared after applying settings. */
+	TOptional<FString> PendingPlayerName;
 
 	/** Called on server when settings are saved to apply local player name. */
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "[Bomber]", meta = (BlueprintProtected))
-	void ServerSetPlayerName(FName NewName);
+	void ServerSetPlayerName(const FString& NewName);
 
 	/** Called on client when player name is changed. */
 	virtual void OnRep_PlayerName() override;

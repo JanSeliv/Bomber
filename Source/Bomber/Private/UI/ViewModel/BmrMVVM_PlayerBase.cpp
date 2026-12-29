@@ -25,9 +25,9 @@ bool UBmrMVVM_PlayerBase::CanConstructViewModel_Implementation() const
  ********************************************************************************************* */
 
 // Called when changed Character's name
-void UBmrMVVM_PlayerBase::OnNicknameChanged_Implementation(FName NewNickname)
+void UBmrMVVM_PlayerBase::OnNicknameChanged_Implementation(const FString& NewNickname)
 {
-	SetNickname(FText::FromName(NewNickname));
+	SetNickname(FText::FromString(NewNickname));
 }
 
 /*********************************************************************************************
@@ -121,7 +121,7 @@ void UBmrMVVM_PlayerBase::OnPawnReady_Implementation(const FGameplayEventData& P
 	checkf(PlayerState, TEXT("ERROR: [%i] %hs:\n'PlayerState' is null!"), __LINE__, __FUNCTION__);
 
 	PlayerState->OnPlayerNameChanged.AddUniqueDynamic(this, &ThisClass::OnNicknameChanged);
-	OnNicknameChanged(*PlayerState->GetPlayerName());
+	OnNicknameChanged(PlayerState->GetPlayerName());
 
 	PlayerState->OnPlayerDeadChanged.AddUniqueDynamic(this, &ThisClass::OnPlayerDeadChanged);
 	OnPlayerDeadChanged(PlayerState->IsPlayerDead());
