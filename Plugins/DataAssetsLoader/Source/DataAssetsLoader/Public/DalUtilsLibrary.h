@@ -6,6 +6,8 @@
 
 #include "DalUtilsLibrary.generated.h"
 
+struct FAssetData;
+
 /**
  * Blueprint utility class for Data Assets Loader.
  * Provides helper functions for querying data assets from the asset registry and Data Registries.
@@ -24,7 +26,7 @@ public:
 	 * @param AssetValue The expected tag value
 	 * @return Found asset data, or empty FAssetData if not found */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "[DataAssetsLoader]")
-	static struct FAssetData GetAssetByRegistryTag(FName AssetTag, const FString& AssetValue);
+	static FAssetData GetAssetByRegistryTag(FName AssetTag, const FString& AssetValue);
 
 	/** The same as GetAssetByRegistryTag, but accepts multiple tags and values, and returns all matching assets. */
 	static void GetAssetsByRegistryTags(TArray<FAssetData>& OutAssetsData, const TMultiMap<FName, TOptional<FString>>& TagsAndValues);
@@ -34,6 +36,10 @@ public:
 	 * @param GameFeatureData The game feature data to extract the plugin root path from */
 	UFUNCTION(BlueprintCallable, Category = "[DataAssetsLoader]")
 	static void GetAssetsInGameFeaturePlugin(TArray<FPrimaryAssetId>& OutAssetIds, const class UGameFeatureData* GameFeatureData);
+
+	/** Is used to check is asset Primary Data Asset of this loader, even when class is not loaded. */
+	UFUNCTION(BlueprintPure, Category = "[DataAssetsLoader]", meta = (AutoCreateRefTerm = "AssetData"))
+	static bool IsDalPrimaryDataAsset(const FAssetData& AssetData);
 
 	/*********************************************************************************************
 	 * Data Registry

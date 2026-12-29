@@ -8,6 +8,7 @@
 
 // UE
 #include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -48,11 +49,18 @@ void UDalUtilsLibrary::GetAssetsByRegistryTags(TArray<FAssetData>& OutAssetsData
 	}
 
 	FARFilter Filter;
-	static const FTopLevelAssetPath AssetClassPath = UDalPrimaryDataAsset::StaticClass()->GetClassPathName();
-	Filter.ClassPaths.Add(AssetClassPath);
-	Filter.bRecursiveClasses = true;
 	Filter.TagsAndValues = TagsAndValues;
+
+	// Use already stored tags to avoid regenerating them for each loaded asset
+	Filter.bIncludeOnlyOnDiskAssets = true;
+
 	UAssetManager::Get().GetAssetRegistry().GetAssets(Filter, OutAssetsData);
+
+	// Class filter is slow in packaged game, so only found assets are checked
+	OutAssetsData.RemoveAll([](const FAssetData& AssetDataIt)
+	{
+		return !IsDalPrimaryDataAsset(AssetDataIt);
+	});
 }
 
 // Returns primary asset IDs for all UDalPrimaryDataAsset descendants discovered under the game feature plugin root path
@@ -86,6 +94,22 @@ void UDalUtilsLibrary::GetAssetsInGameFeaturePlugin(TArray<FPrimaryAssetId>& Out
 	{
 		OutAssetIds.Emplace(AssetData.GetPrimaryAssetId());
 	}
+}
+
+// Is used to check is asset Primary Data Asset of this loader, even when class is not loaded
+bool UDalUtilsLibrary::IsDalPrimaryDataAsset(const FAssetData& AssetData)
+{
+	if (const UClass* AssetClass = AssetData.GetClass())
+	{
+		// Loaded class knows its parents itself
+		return AssetClass->IsChildOf<UDalPrimaryDataAsset>();
+	}
+
+	// Blueprint class might be not loaded yet, but registry knows its parents
+	TArray<FTopLevelAssetPath> OutParentPaths;
+	UAssetManager::Get().GetAssetRegistry().GetAncestorClassNames(AssetData.AssetClassPath, OutParentPaths);
+	static const FTopLevelAssetPath AssetClassPath = UDalPrimaryDataAsset::StaticClass()->GetClassPathName();
+	return OutParentPaths.Contains(AssetClassPath);
 }
 
 /*********************************************************************************************
